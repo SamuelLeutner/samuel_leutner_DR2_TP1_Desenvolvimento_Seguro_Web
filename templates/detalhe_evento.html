@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Detalhes do Evento: {{ evento.nome }}</h1>
+<ul>
+  <li><strong>ID:</strong> {{ evento.id }}</li>
+  <li><strong>Data:</strong> {{ evento.data }}</li>
+  <li><strong>Organizador:</strong> {{ evento.organizador }}</li>
+</ul>
+<br>
+<a href="/eventos/view">⬅ Voltar para a lista</a>
+{% endblock %}

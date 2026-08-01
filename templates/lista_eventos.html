@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Lista de Eventos</h1>
+<ul>
+  {% for evento in eventos %}
+  <li>
+    <strong>{{ evento.nome }}</strong> - {{ evento.data }}
+    <a href="/eventos/view/{{ evento.id }}">[Ver detalhes]</a>
+  </li>
+  {% else %}
+  <li>Nenhum evento cadastrado.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
