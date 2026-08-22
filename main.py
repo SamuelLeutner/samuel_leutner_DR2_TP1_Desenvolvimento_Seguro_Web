@@ -1,8 +1,9 @@
 from fastapi import FastAPI
-from routers import eventos
+from routers import eventos, auth_router
 
-app = FastAPI()
+app = FastAPI(title="Eventos API - Segura")
 
+app.include_router(auth_router.router)
 app.include_router(eventos.router)
 
 

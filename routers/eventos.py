@@ -1,29 +1,59 @@
 import uuid
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.security import OAuth2PasswordBearer
+import jwt
 
 from models import EventoDB, EventoPublic, EventoCreate
-from database import eventos_db
+from database import eventos_db, users_db
+from auth import SECRET_KEY, ALGORITHM
 
 router = APIRouter(prefix="/eventos", tags=["Eventos"])
-
 templates = Jinja2Templates(directory="templates")
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+
+
+def get_current_user(token: str = Depends(oauth2_scheme)):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None or username not in users_db:
+            raise HTTPException(status_code=401, detail="Usuário não encontrado")
+        return users_db[username]
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Token inválido")
+
+
+def verify_ownership(evento_id: int, current_user: dict = Depends(get_current_user)):
+    evento = next((e for e in eventos_db if e.get("id") == evento_id), None)
+    if not evento:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+
+    if (
+        current_user["role"] == "organizador"
+        and evento.get("organizador") != current_user["username"]
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso negado: Você não é o organizador deste evento.",
+        )
+    return evento
 
 
 @router.get("/view", response_class=HTMLResponse)
 def listar_eventos_html(request: Request):
     return templates.TemplateResponse(
-        request=request,  
-        name="lista_eventos.html",  
-        context={"eventos": eventos_db},  
+        request=request,
+        name="lista_eventos.html",
+        context={"eventos": eventos_db},
     )
 
 
 @router.get("/view/{evento_id}", response_class=HTMLResponse)
 def ver_evento_html(request: Request, evento_id: int):
     evento_encontrado = next((e for e in eventos_db if e.get("id") == evento_id), None)
-
     return templates.TemplateResponse(
         request=request,
         name="detalhe_evento.html",
@@ -36,34 +66,12 @@ def listar_eventos():
     return {"eventos": eventos_db}
 
 
-@router.post("/")
-def criar_evento(evento: dict):
-    eventos_db.append(evento)
-    return {"mensagem": "Evento criado com sucesso", "evento": evento}
-
-
-@router.post("/seguro", response_model=EventoPublic)
-def criar_evento_seguro(evento: EventoCreate):
-    novo_evento = EventoDB(
-        id=1,
-        nome=evento.nome,
-        organizador_id=evento.organizador_id,
-        audit_token=str(uuid.uuid4()),
-    )
-    return novo_evento
-
-
-@router.post("/inseguro")
-def criar_evento_inseguro(evento: EventoCreate):
-    novo_evento = EventoDB(
-        id=2,
-        nome=evento.nome,
-        organizador_id=evento.organizador_id,
-        audit_token=str(uuid.uuid4()),
-    )
-    return novo_evento
-
-
-@router.get("/{evento_id}")
-def obter_evento(evento_id: int):
-    return {"evento_id": evento_id, "dados": "Detalhes do evento simulado"}
+@router.put("/{evento_id}")
+def editar_evento(
+    evento_id: int,
+    evento_atualizado: EventoCreate,
+    evento_banco: dict = Depends(verify_ownership),
+):
+    evento_banco["nome"] = evento_atualizado.nome
+    evento_banco["organizador"] = evento_atualizado.organizador
+    return {"mensagem": "Evento atualizado com sucesso", "evento": evento_banco}
