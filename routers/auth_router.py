@@ -1,16 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Form
+from fastapi import APIRouter, Depends, HTTPException, status, Form, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from datetime import timedelta
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from database import users_db
 from auth import verify_password, create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES
 
+limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(tags=["Autenticação"])
 
 
 @router.post("/token")
+@limiter.limit("5/minute")
 async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(), mfa_code: str = Form(None)
+    request: Request,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    mfa_code: str = Form(None),
 ):
     user = users_db.get(form_data.username)
     if not user or not verify_password(form_data.password, user["hashed_password"]):

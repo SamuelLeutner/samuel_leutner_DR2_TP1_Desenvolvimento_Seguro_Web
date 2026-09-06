@@ -1,13 +1,11 @@
-import uuid
-from fastapi import APIRouter, Request, Depends, HTTPException, status
+import jwt
+from auth import SECRET_KEY, ALGORITHM
+from database import eventos_db, users_db
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.security import OAuth2PasswordBearer
-import jwt
-
 from models import EventoDB, EventoPublic, EventoCreate
-from database import eventos_db, users_db
-from auth import SECRET_KEY, ALGORITHM
+from fastapi import Query, APIRouter, Request, Depends, HTTPException, status
 
 router = APIRouter(prefix="/eventos", tags=["Eventos"])
 templates = Jinja2Templates(directory="templates")
@@ -75,3 +73,9 @@ def editar_evento(
     evento_banco["nome"] = evento_atualizado.nome
     evento_banco["organizador"] = evento_atualizado.organizador
     return {"mensagem": "Evento atualizado com sucesso", "evento": evento_banco}
+
+
+@router.get("/busca")
+def buscar_eventos(nome: str = Query(..., pattern=r"^[a-zA-Z0-9À-ÿ\s]+$")):
+    resultados = [e for e in eventos_db if nome.lower() in e.get("nome", "").lower()]
+    return {"eventos": resultados}

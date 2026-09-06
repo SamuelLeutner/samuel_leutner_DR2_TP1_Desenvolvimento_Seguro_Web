@@ -1,5 +1,4 @@
-from pydantic import BaseModel
-
+from pydantic import BaseModel, ConfigDict
 
 class EventoDB(BaseModel):
     id: int
@@ -16,6 +15,8 @@ class EventoPublic(BaseModel):
 class EventoCreate(BaseModel):
     nome: str
     organizador: str
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class Token(BaseModel):
